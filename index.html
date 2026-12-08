@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can a Moving Average Improve S&amp;P 500 Forecasts? | Jack Webber</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; max-width: 850px; margin: 0 auto; padding: 20px; line-height: 1.6; color: #222; }
+  h1 { color: #1a4d3e; margin-bottom: 4px; }
+  h2 { color: #1a4d3e; border-bottom: 1px solid #ccc; padding-bottom: 4px; margin-top: 36px; }
+  table { border-collapse: collapse; margin: 12px 0; }
+  th, td { border: 1px solid #bbb; padding: 6px 12px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { background: #e8efe9; }
+  .highlight { background: #f3f7f3; font-weight: bold; }
+  img { max-width: 100%; border: 1px solid #ddd; }
+  .note { font-size: 14px; color: #555; }
+  nav a { margin-right: 14px; }
+</style>
+</head>
+<body>
+
+<h1>Can a Moving Average Improve Next-Day S&amp;P 500 Forecasts?</h1>
+<p>Jack Webber · ECON 3015A Final Project · December 2026</p>
+<nav>
+  <a href="#overview">Overview</a>
+  <a href="#method">Data and method</a>
+  <a href="#contribution">What I added</a>
+  <a href="#results">Results</a>
+  <a href="#conclusion">Conclusion</a>
+  <a href="#sources">Sources and code</a>
+</nav>
+
+<h2 id="overview">Overview</h2>
+<p>
+  This project asks whether a machine learning model can predict if the S&amp;P 500 will close higher tomorrow,
+  and whether giving it some recent price history helps. If the index closes at 3,000 today, that number alone
+  doesn't tell you whether the market has been climbing all month or just fell from much higher. So I gave the
+  model a <strong>20-day ratio</strong>: today's close divided by the average close over the previous 20 trading days.
+</p>
+<p>
+  <strong>Short answer: it didn't help much.</strong> Over 3,281 historical forecasts, the share of correct "up"
+  calls went from 52.07% to 52.16%. Just guessing "up" every day was right 54.13% of the time, which beat both models.
+</p>
+
+<h2 id="method">Data and method</h2>
+<p>
+  I used a fixed file of daily S&amp;P 500 data provided by the course. It has 9,282 trading days from January 1990
+  to November 2026, with the open, high, low, close and trading volume for each day.
+</p>
+<ul>
+  <li><strong>What the model predicts:</strong> after the market closes, will the next trading day close higher (1) or not (0)?</li>
+  <li><strong>The model:</strong> a Random Forest (30 decision trees that vote) from Python's scikit-learn library.</li>
+  <li><strong>How it's tested:</strong> the model trains on the first 6,000 days, predicts the next 750, then adds those days
+    to the training data and repeats. Every forecast only uses information that was available at the time.</li>
+  <li><strong>How it's scored:</strong> <em>precision</em> is the share of "up" calls that were right.
+    <em>Recall</em> is the share of actual up days the model caught.</li>
+</ul>
+
+<p>The chart below shows what the ratio measures. On October 22, 2013 (the first forecast day), the close was about
+3.35% above its previous 20-day average, so the ratio was 1.033.</p>
+<img src="ratio_example.png" alt="Line chart of the S&amp;P 500 daily close and its prior 20-day average from August to October 2013. On October 22 the close is well above the average.">
+
+<h2 id="contribution">What I added</h2>
+<p>The model setup comes from a Dataquest tutorial and our class starter code. In my earlier milestones I reproduced
+the baseline and tried a smaller tree split size. For the final project I:</p>
+<ol>
+  <li><strong>Added the 20-day ratio</strong> as a new input (my instructor suggested turning my moving-average idea into this ratio), using only past prices so the model never sees today's close in its own average.</li>
+  <li><strong>Built a fair comparison.</strong> The ratio can't be calculated for the first 20 days, so I made a "matched control"
+    model that skips the same 20 days but doesn't get the ratio. That way the extra input is the only difference.</li>
+  <li><strong>Added recall</strong> next to precision, plus an "always guess up" benchmark.</li>
+  <li><strong>Tested a simple trading rule</strong> with a fee to see whether the signals would make money.</li>
+  <li><strong>Added checks</strong> that the targets, the 20-day window, the training dates and the trading math are all correct.</li>
+</ol>
+
+<h2 id="results">Results</h2>
+<h3>All 3,281 forecasts (Oct 2013 to Nov 2026)</h3>
+<table>
+  <tr><th>Model</th><th>Correct / up calls</th><th>Precision</th><th>Recall</th></tr>
+  <tr><td>Matched control (5 inputs)</td><td>390 / 749</td><td>52.07%</td><td>21.96%</td></tr>
+  <tr class="highlight"><td>20-day ratio (6 inputs)</td><td>363 / 696</td><td>52.16%</td><td>20.44%</td></tr>
+  <tr><td>Always guess "up"</td><td>1,776 / 3,281</td><td>54.13%</td><td>100.00%</td></tr>
+</table>
+<p>
+  The ratio improved precision by only 0.09 percentage points and caught 27 fewer up days. I don't think the 0.09 is
+  real. Just dropping 20 training rows (going from my milestone baseline to the matched control) moved precision by
+  1.66 points, which is much bigger than the effect of the ratio. Both models also did worse than always guessing "up."
+</p>
+
+<h3>Most recent 281 forecasts and a trading test (Sep 2025 to Nov 2026)</h3>
+<p>For this test, after each "up" call you buy at the next day's open and sell at that day's close.
+I assumed a 0.05% fee each time you buy or sell.</p>
+<table>
+  <tr><th>Model</th><th>Correct / up calls</th><th>Return before fees</th><th>Return after fees</th></tr>
+  <tr><td>Matched control</td><td>11 / 16</td><td>&minus;0.16%</td><td>&minus;1.75%</td></tr>
+  <tr class="highlight"><td>20-day ratio</td><td>7 / 10</td><td>+1.77%</td><td>+0.76%</td></tr>
+  <tr><td>Always guess "up"</td><td>152 / 281</td><td>&minus;1.03%</td><td>&minus;25.28%</td></tr>
+</table>
+<img src="fee_chart.png" alt="Bar chart of cumulative returns before and after fees for the three rules. Always up loses about 25% after fees; the ratio model is slightly positive.">
+<p>
+  The ratio model was right on 7 of its 10 up calls here and made a small profit, but 10 trades is far too few to
+  trust. It also missed 145 of the 152 days the market went up. Part of its advantage is just that it traded less and
+  paid fewer fees.
+</p>
+
+<h2 id="conclusion">Conclusion and limitations</h2>
+<p>
+  Adding the 20-day ratio barely changed how well the model picked up days, and the change was smaller than normal
+  noise from small changes in the training data. I wouldn't rely on this signal to decide when to buy.
+</p>
+<p><strong>Limitations:</strong></p>
+<ul>
+  <li>I tested one window length (20 days) and one random seed.</li>
+  <li>The trading test uses the index level instead of a real fund, ignores dividends, taxes and slippage, and the fee is my own assumption.</li>
+  <li>The recent block was already part of the full test, so it isn't new evidence.</li>
+</ul>
+<p><strong>What I'd do next:</strong> lock in the rule and record forecasts on new dates before seeing the results,
+use a real index fund's prices and costs, and rerun the comparison with several random seeds to see how much
+the results change by chance.</p>
+<p>
+  The biggest thing I learned is that timing is the hardest part. A shift of one row changes which day supplies the
+  average, the outcome or the trade. Next time I'd draw the timeline and check one example by hand before running everything.
+</p>
+
+<h2 id="sources">Sources and code</h2>
+<ul>
+  <li><a href="analysis.html">View the full notebook</a> (code, output, validation checks, documentation log and AI use log)</li>
+  <li><a href="ECON3015A_Final.ipynb" download>Download the notebook (.ipynb)</a> and the
+    <a href="requirements.txt" download>package requirements</a>. To rerun it, put the course <code>sp500.csv</code> in the same folder.</li>
+  <li><a href="https://github.com/dataquestio/project-walkthroughs/blob/master/sp_500/market_prediction.ipynb">Dataquest: Predict the Stock Market with Machine Learning</a>.
+    This is the original project this work is based on.</li>
+  <li>ECON 3015A starter code and course-provided <code>sp500.csv</code>.</li>
+  <li><a href="https://finance.yahoo.com/quote/%5EGSPC/history/?p=%5Egspc">Yahoo Finance S&amp;P 500 historical data</a>, the original public data source.</li>
+</ul>
+<p class="note">AI use: ChatGPT and Claude helped with code, validation checks, writing, this website and the
+presentation. The AI use log in the notebook describes what each tool did and how I checked it.</p>
+
+</body>
+</html>
